@@ -30,7 +30,7 @@ namespace
 		return source.memory != nullptr ? uint64_t ( source.memorySize ) : uint64_t ( source.file.getSize () );
 	}
 
-	// Zip (Zip64 too), 7z and rar through libarchive
+	// Zip (Zip64 too), 7z, rar and tar.gz through libarchive
 	[[ nodiscard ]] Reader openArchive ( const unpacker::Source& source, unpacker::Failure& failure )
 	{
 		Reader	a ( archive_read_new (), &archive_read_free );
@@ -38,6 +38,8 @@ namespace
 		archive_read_support_format_7zip ( a.get () );
 		archive_read_support_format_rar ( a.get () );
 		archive_read_support_format_rar5 ( a.get () );
+		archive_read_support_format_tar ( a.get () );
+		archive_read_support_filter_gzip ( a.get () );
 
 		const auto	result = source.memory != nullptr ? archive_read_open_memory ( a.get (), source.memory, source.memorySize )
 #if JUCE_WINDOWS
