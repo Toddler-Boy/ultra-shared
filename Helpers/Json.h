@@ -30,10 +30,16 @@ namespace json
 		return items;
 	}
 
+	// LF lines, numbers with the digits they need: 27.3, where JUCE's own 15 decimals give 27.300000000000001
+	[[ nodiscard ]] inline juce::String toText ( const juce::var& v )
+	{
+		return juce::JSON::toString ( v, juce::JSON::FormatOptions ().withMaxDecimalPlaces ( 0 ) ).replace ( "\r\n", "\n" );
+	}
+
 	// Crash-safe: the old file stays until the new one is complete
 	[[ nodiscard ]] inline bool write ( const juce::File& f, const juce::var& v )
 	{
-		return f.getParentDirectory ().createDirectory () && fileutils::replaceFile ( f, juce::JSON::toString ( v ) + "\n" );
+		return f.getParentDirectory ().createDirectory () && fileutils::replaceFile ( f, toText ( v ) + "\n" );
 	}
 }
 //-----------------------------------------------------------------------------
