@@ -42,17 +42,17 @@ namespace
 	// numbers then sit in the zip64 record in front of the locator
 	[[ nodiscard ]] bool findEOCD ( juce::FileInputStream& in, EOCD& out )
 	{
-		const auto	fileSize = in.getTotalLength ();
+		const auto	fileSize = int64_t ( in.getTotalLength () );
 
 		// Worst case: zip64 record + locator (76 bytes) in front of an EOCD
 		// carrying a maximum-length comment
-		const auto	tailSize = std::min ( fileSize, juce::int64 ( 65633 ) );
+		const auto	tailSize = std::min ( fileSize, int64_t ( 65633 ) );
 		if ( tailSize < 22 )
 			return false;
 
 		juce::MemoryBlock	tail;
 		in.setPosition ( fileSize - tailSize );
-		if ( juce::int64 ( in.readIntoMemoryBlock ( tail, tailSize ) ) != tailSize )
+		if ( int64_t ( in.readIntoMemoryBlock ( tail, tailSize ) ) != tailSize )
 			return false;
 
 		const auto	t = static_cast<const uint8_t*> ( tail.getData () );
@@ -130,7 +130,7 @@ bool PakFile::open ( const juce::File& _pakFile, const bool memoryMap )
 	//
 	juce::MemoryBlock	cd;
 	in.setPosition ( eocd.base + eocd.cdOffset );
-	if ( juce::int64 ( in.readIntoMemoryBlock ( cd, cdSize ) ) != cdSize )
+	if ( int64_t ( in.readIntoMemoryBlock ( cd, cdSize ) ) != cdSize )
 		return false;
 
 	const auto	d = static_cast<const uint8_t*> ( cd.getData () );
@@ -138,7 +138,7 @@ bool PakFile::open ( const juce::File& _pakFile, const bool memoryMap )
 	entries.reserve ( size_t ( numEntries ) );
 	lookup.reserve ( size_t ( numEntries ) );
 
-	juce::int64	pos = 0;
+	int64_t	pos = 0;
 	for ( int64_t i = 0; i < numEntries; ++i )
 	{
 		if ( pos + 46 > cdSize || u32 ( d + pos ) != 0x02014b50 )
@@ -262,13 +262,13 @@ std::unique_ptr<juce::InputStream> PakFile::rawStream ( const Entry& e ) const
 	// offset comes from it, not from the central directory
 	auto dataOffset = [ &e ] ( const uint8_t* lh )
 	{
-		return e.headerOffset + 30 + juce::int64 ( u16 ( lh + 26 ) ) + juce::int64 ( u16 ( lh + 28 ) );
+		return e.headerOffset + 30 + int64_t ( u16 ( lh + 26 ) ) + int64_t ( u16 ( lh + 28 ) );
 	};
 
 	if ( mapping != nullptr )
 	{
 		const auto*	base = static_cast<const uint8_t*> ( mapping->getData () );
-		const auto	size = juce::int64 ( mapping->getSize () );
+		const auto	size = int64_t ( mapping->getSize () );
 
 		if ( e.headerOffset + 30 > size || u32 ( base + e.headerOffset ) != 0x04034b50 )
 		{
@@ -331,7 +331,7 @@ juce::MemoryBlock PakFile::load ( const juce::String& path ) const
 	juce::MemoryBlock	mb;
 	stream->readIntoMemoryBlock ( mb );
 
-	if ( juce::int64 ( mb.getSize () ) != e->uncompressedSize )
+	if ( int64_t ( mb.getSize () ) != e->uncompressedSize )
 	{
 		Z_ERR ( "Short read of " << path << " from " << pakFile.getFullPathName () );
 		return {};

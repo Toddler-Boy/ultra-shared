@@ -257,7 +257,7 @@ void AppUpdater::install ()
 		if ( onInstalled )
 			onInstalled ();
 	},
-	[ this ] ( const juce::int64 current, const juce::int64 total, juce::int64 )
+	[ this ] ( const int64_t current, const int64_t total, int64_t )
 	{
 		if ( onProgress )
 			onProgress ( total > 0 ? float ( current ) / float ( total ) : 0.0f );
