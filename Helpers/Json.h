@@ -30,10 +30,10 @@ namespace json
 		return items;
 	}
 
-	// LF lines, numbers with the digits they need: 27.3, where JUCE's own 15 decimals give 27.300000000000001
+	// LF lines, numbers with six decimals at most, trailing zeros dropped: 9.8, where JUCE's own choice gives 9.800000000000001
 	[[ nodiscard ]] inline juce::String toText ( const juce::var& v )
 	{
-		return juce::JSON::toString ( v, juce::JSON::FormatOptions ().withMaxDecimalPlaces ( 0 ) ).replace ( "\r\n", "\n" );
+		return juce::JSON::toString ( v, juce::JSON::FormatOptions ().withMaxDecimalPlaces ( 6 ) ).replace ( "\r\n", "\n" );
 	}
 
 	// Crash-safe: the old file stays until the new one is complete
