@@ -18,6 +18,9 @@ public:
 		comp.removeMouseListener ( this );
 	}
 
+	// Runs on every vertical blank of the viewport's window, for whatever else on it animates
+	std::function<void ()>	onFrame;
+
 	void mouseWheelMove ( const juce::MouseEvent& e, const juce::MouseWheelDetails& wheel ) override
 	{
 		// Modified wheels keep their meaning, touch and trackpads already scroll per-pixel
@@ -84,6 +87,9 @@ private:
 	{
 		const auto	dt = float ( std::clamp ( frameSec - lastFrameSec, 0.0, 0.1 ) );
 		lastFrameSec = frameSec;
+
+		if ( onFrame )
+			onFrame ();
 
 		if ( ! animating )
 		{
