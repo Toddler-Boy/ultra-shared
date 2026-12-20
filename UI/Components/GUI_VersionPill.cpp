@@ -154,7 +154,7 @@ void GUI_VersionPill::handleAsyncUpdate ()
 
 void GUI_VersionPill::fitToContent ()
 {
-	const auto	w = juce::roundToInt ( std::ceil ( pillWidth () ) );
+	const auto	w = int ( std::lround ( std::ceil ( pillWidth () ) ) );
 
 	if ( w != getWidth () )
 		setSize ( w, getHeight () );

@@ -220,11 +220,11 @@ void GUI_AudioDeviceSelector::updateSampleRateComboBox ( juce::AudioIODevice* cu
 
 	for ( auto rate : currentDevice->getAvailableSampleRates () )
 	{
-		const auto intRate = juce::roundToInt ( rate );
+		const auto intRate = int ( std::lround ( rate ) );
 		sampleRateDropDown->addItem ( getFrequencyString ( intRate ), intRate );
 	}
 
-	const auto intRate = juce::roundToInt ( currentDevice->getCurrentSampleRate () );
+	const auto intRate = int ( std::lround ( currentDevice->getCurrentSampleRate () ) );
 	sampleRateDropDown->setText ( getFrequencyString ( intRate ), juce::dontSendNotification );
 
 	sampleRateDropDown->onChange = [ this ] { updateConfig ( false, true, false ); };*/
@@ -246,7 +246,7 @@ void GUI_AudioDeviceSelector::updateBufferSizeComboBox ( juce::AudioIODevice* cu
 
 	auto	currentRate = currentDevice->getCurrentSampleRate ();
 
-	if ( juce::exactlyEqual ( currentRate, 0.0 ) )
+	if ( currentRate == 0.0 )
 		currentRate = 44100.0;
 
 	auto getBufferSizeText = [] ( int bs, double currentRate )

@@ -121,8 +121,8 @@ void GUI_FocusRing::update ()
 				}
 			}
 
-			ring.rect = juce::BorderSize<int> ( juce::roundToInt ( margin.top ), juce::roundToInt ( margin.left ),
-												juce::roundToInt ( margin.bottom ), juce::roundToInt ( margin.right ) ).addedTo ( area );
+			ring.rect = juce::BorderSize<int> ( int ( std::lround ( margin.top ) ), int ( std::lround ( margin.left ) ),
+												int ( std::lround ( margin.bottom ) ), int ( std::lround ( margin.right ) ) ).addedTo ( area );
 
 			// Radius: "focusRadius" as a number, or a corner role name (that corner
 			// plus the margin), else the theme role

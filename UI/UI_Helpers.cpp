@@ -105,7 +105,7 @@ void UI::installShadowRenderer ()
 		static std::map<juce::String, melatonin::DropShadow>	cache;
 
 		const auto	b = outline.getBounds ();
-		const auto	key = juce::String ( juce::roundToInt ( b.getWidth () * 4.0f ) ) + "x" + juce::String ( juce::roundToInt ( b.getHeight () * 4.0f ) )
+		const auto	key = juce::String ( int ( std::lround ( b.getWidth () * 4.0f ) ) ) + "x" + juce::String ( int ( std::lround ( b.getHeight () * 4.0f ) ) )
 						  + "/" + juce::String ( s.blur, 2 ) + "/" + juce::String ( s.spread, 2 );
 
 		// Enough for every shadow on screen; a full cache starts over rather than growing with every animation step

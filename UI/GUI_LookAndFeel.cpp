@@ -972,8 +972,8 @@ void GUI_LookAndFeel::getIdealPopupMenuItemSize ( const juce::String& text, bool
 
 	juce::LookAndFeel_V4::getIdealPopupMenuItemSize ( text, isSeparator, standardMenuItemHeight, idealWidth, idealHeight );
 
-	idealWidth += juce::roundToInt ( getPopupMenuFont ().getHeight () * 2.2f );
-	idealHeight = juce::roundToInt ( getPopupMenuFont ().getHeight () * 2.5f );
+	idealWidth += int ( std::lround ( getPopupMenuFont ().getHeight () * 2.2f ) );
+	idealHeight = int ( std::lround ( getPopupMenuFont ().getHeight () * 2.5f ) );
 }
 //-------------------------------------------------------------------------------------------------
 

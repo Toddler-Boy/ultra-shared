@@ -120,7 +120,7 @@ void GUI_ShortcutList::updateHeight ()
 	for ( const auto& item : items )
 		height += item.header ? headerH : rowH;
 
-	if ( const auto h = juce::roundToInt ( height ); h != getHeight () )
+	if ( const auto h = int ( std::lround ( height ) ); h != getHeight () )
 		setSize ( getWidth (), h );
 }
 //-----------------------------------------------------------------------------

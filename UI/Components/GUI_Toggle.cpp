@@ -1,6 +1,7 @@
 #include "GUI_Toggle.h"
 
 #include "ultra-shared/Helpers/Easings.h"
+#include "ultra-shared/Helpers/Math.h"
 #include "UI/ui-colors.h"
 #include "ultra-shared/UI/UI_Helpers.h"
 
@@ -37,7 +38,7 @@ void GUI_Toggle::paintButton ( juce::Graphics& g, bool /*isHover*/, bool /*isDow
 
 	// Advance both knob edges by the wall time since the flip
 	const auto	target = getToggleState () ? 1.0f : 0.0f;
-	const auto	arrived = juce::approximatelyEqual ( animLead, target ) && juce::approximatelyEqual ( animTail, target );
+	const auto	arrived = math::isNearly ( animLead, target ) && math::isNearly ( animTail, target );
 
 	if ( ! arrived )
 	{
@@ -92,7 +93,7 @@ void GUI_Toggle::buttonStateChanged ()
 {
 	const auto	newState = getToggleState () ? 1.0f : 0.0f;
 
-	if ( juce::approximatelyEqual ( newState, animLead ) && juce::approximatelyEqual ( newState, animTail ) )
+	if ( math::isNearly ( newState, animLead ) && math::isNearly ( newState, animTail ) )
 		return;
 
 	// Not visible or never drawn yet (a new toggle taking its first state) = nothing to animate, snap

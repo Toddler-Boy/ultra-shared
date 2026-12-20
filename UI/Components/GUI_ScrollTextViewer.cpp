@@ -30,7 +30,7 @@ void GUI_LargeTextView::setFont ( const juce::Font& newFont )
 {
 	textFont = newFont;
 
-	rowHeight = juce::roundToInt ( textFont.getHeight () * 1.25f );
+	rowHeight = int ( std::lround ( textFont.getHeight () * 1.25f ) );
 
 	for ( const auto btn : linkButtons )
 		btn->setFont ( textFont, false, juce::Justification::left );
@@ -97,8 +97,8 @@ void GUI_LargeTextView::updateButtonPositions ()
 
 		if ( const auto btn = linkButtons[ buttonIndex++ ] )
 		{
-			const auto yPosition = juce::roundToInt ( i * rowHeight ) + 10;
-			btn->setBounds ( 10, yPosition, getWidth () - 20, juce::roundToInt ( rowHeight ) );
+			const auto yPosition = int ( std::lround ( i * rowHeight ) ) + 10;
+			btn->setBounds ( 10, yPosition, getWidth () - 20, int ( std::lround ( rowHeight ) ) );
 		}
 	}
 }

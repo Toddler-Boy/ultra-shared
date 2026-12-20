@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 
 #include "ultra-shared/Config/YamlFile.h"
+#include "ultra-shared/Helpers/Math.h"
 #include "UI/ui-corners.h"
 #include "UI/ui-fonts.h"
 #include "UI/ui-lines.h"
@@ -34,10 +35,10 @@ public:
 
 		[[ nodiscard ]] bool isNeutral () const
 		{
-			return	   juce::approximatelyEqual ( gamma, 1.0f )
-					&& juce::approximatelyEqual ( brightness, 1.0f )
-					&& juce::approximatelyEqual ( contrast, 1.0f )
-					&& juce::approximatelyEqual ( saturation, 1.0f );
+			return	   math::isNearly ( gamma, 1.0f )
+					&& math::isNearly ( brightness, 1.0f )
+					&& math::isNearly ( contrast, 1.0f )
+					&& math::isNearly ( saturation, 1.0f );
 		}
 	};
 

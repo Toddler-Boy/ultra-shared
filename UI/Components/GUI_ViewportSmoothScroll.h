@@ -2,6 +2,8 @@
 
 #include <JuceHeader.h>
 
+#include "ultra-shared/Helpers/Math.h"
+
 //-------------------------------------------------------------------------------------------------
 // Browser-style wheel scrolling for a Viewport or ListBox, the viewport's whole-step wheel
 // jump is rewound before it paints and replaced by a per-frame glide
@@ -27,7 +29,7 @@ public:
 		if ( e.mods.isAltDown () || e.mods.isCtrlDown () || e.mods.isCommandDown () )
 			return;
 
-		if ( wheel.isSmooth || wheel.isInertial || juce::approximatelyEqual ( wheel.deltaY, 0.0f ) )
+		if ( wheel.isSmooth || wheel.isInertial || math::isNearly ( wheel.deltaY, 0.0f ) )
 			return;
 
 		const auto&	scrollBar = vp.getVerticalScrollBar ();
@@ -98,7 +100,7 @@ private:
 		}
 
 		// Someone else scrolled mid-glide (keys, a programmatic scroll), they win
-		if ( vp.getViewPositionY () != juce::roundToInt ( position ) )
+		if ( vp.getViewPositionY () != int ( std::lround ( position ) ) )
 		{
 			animating = false;
 			return;
@@ -128,7 +130,7 @@ private:
 
 	void writeViewPosition ()
 	{
-		vp.setViewPosition ( vp.getViewPositionX (), juce::roundToInt ( position ) );
+		vp.setViewPosition ( vp.getViewPositionX (), int ( std::lround ( position ) ) );
 	}
 
 	juce::Component&	comp;
