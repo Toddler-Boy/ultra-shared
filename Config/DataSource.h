@@ -46,7 +46,7 @@ namespace datasource
 
 	// The bytes of a data-relative path into a vector, empty on a miss. The
 	// out-param shape keeps it SidTune::LoaderFunc-compatible (ultraSID's
-	// Exotic-tunes mirror passes it straight to the engine)
+	// Extra-tunes mirror passes it straight to the engine)
 	void loadBytes ( const char* fileName, std::vector<uint8_t>& bufferRef );
 
 	// The real file behind a path, for developer tooling that writes factory
