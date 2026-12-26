@@ -24,11 +24,6 @@ GUI_About::GUI_About ()
 		link.setFont ( UI::fontSized ( 20.0f, 700 ), false, juce::Justification::centredLeft );
 	}
 
-	{
-		const auto	png = datasource::loadData ( "UI/png/about-icon.png" );
-		icon.mipMap.setImage ( png.getData (), png.getSize () );
-	}
-
 	body.addAndMakeVisible ( icon );
 	body.addAndMakeVisible ( title );
 	body.addAndMakeVisible ( copyright );
@@ -40,6 +35,17 @@ GUI_About::GUI_About ()
 
 	updateColors ();
 	loadContent ();
+}
+//-----------------------------------------------------------------------------
+
+void GUI_About::visibilityChanged ()
+{
+	// Loaded when first shown, an image at startup would wait for Direct2D
+	if ( ! isVisible () || icon.mipMap.isValid () )
+		return;
+
+	const auto	png = datasource::loadData ( "UI/png/about-icon.png" );
+	icon.mipMap.setImage ( png.getData (), png.getSize () );
 }
 //-----------------------------------------------------------------------------
 

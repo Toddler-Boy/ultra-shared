@@ -33,6 +33,10 @@ class GUI_About final : public GUI_ModalPanel
 public:
 	GUI_About ();
 
+	// juce::Component
+	void visibilityChanged () override;
+
+	// this
 	void updateColors ();
 	void loadContent ();
 
