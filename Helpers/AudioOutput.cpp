@@ -68,7 +68,7 @@ AudioOutput::~AudioOutput ()
 }
 //-----------------------------------------------------------------------------
 
-juce::String AudioOutput::start ( juce::AudioSource& source, const juce::String& deviceName, const double sampleRate, const int blockSize )
+juce::String AudioOutput::start ( juce::AudioSource& source, const double sampleRate, const int blockSize )
 {
 	wantedRate = sampleRate;
 	wantedBlock = blockSize;
@@ -76,7 +76,12 @@ juce::String AudioOutput::start ( juce::AudioSource& source, const juce::String&
 
 	player.setSource ( &source );
 
-	return setDevice ( deviceName );
+	const auto	error = update ();
+
+	// The devices are known now
+	sendChangeMessage ();
+
+	return error;
 }
 //-----------------------------------------------------------------------------
 
@@ -89,18 +94,24 @@ void AudioOutput::stop ()
 }
 //-----------------------------------------------------------------------------
 
-juce::String AudioOutput::setDevice ( const juce::String& deviceName )
+void AudioOutput::chooseDevice ( const juce::String& deviceName )
 {
 	chosen = deviceName.isEmpty () ? juce::String ( systemDefault ) : deviceName;
 	refused.clear ();
+}
+//-----------------------------------------------------------------------------
+
+juce::String AudioOutput::setDevice ( const juce::String& deviceName )
+{
+	chooseDevice ( deviceName );
 
 	return update ();
 }
 //-----------------------------------------------------------------------------
 
-juce::StringArray AudioOutput::getDeviceNames ()
+juce::StringArray AudioOutput::getDeviceNames () const
 {
-	return hasType () ? type->getDeviceNames ( false ) : juce::StringArray ();
+	return type != nullptr ? type->getDeviceNames ( false ) : juce::StringArray ();
 }
 //-----------------------------------------------------------------------------
 

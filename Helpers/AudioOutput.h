@@ -21,18 +21,23 @@ public:
 	AudioOutput ();
 	~AudioOutput () override;
 
-	// The rate and block size are wishes, the device gets the nearest it supports.
-	// Returns the error of the chosen device, empty = all good
-	[[ nodiscard ]] juce::String start ( juce::AudioSource& source, const juce::String& deviceName, double sampleRate, int blockSize );
+	// Opens the chosen device, the system default without a choice. The rate and block
+	// size are wishes, the device gets the nearest it supports. Returns the error of the
+	// chosen device, empty = all good
+	[[ nodiscard ]] juce::String start ( juce::AudioSource& source, double sampleRate, int blockSize );
 	void stop ();
 
-	// An empty name is the system default. Returns the error, empty = all good
+	// An empty name is the system default; opened by start () or setDevice ()
+	void chooseDevice ( const juce::String& deviceName );
+
+	// Chooses and opens. Returns the error, empty = all good
 	[[ nodiscard ]] juce::String setDevice ( const juce::String& deviceName );
 
 	// The chosen device, also while it is missing
 	[[ nodiscard ]] const juce::String& getChosenDevice () const	{	return chosen;	}
 
-	[[ nodiscard ]] juce::StringArray getDeviceNames ();
+	// Empty before start (), listing them takes a while
+	[[ nodiscard ]] juce::StringArray getDeviceNames () const;
 	[[ nodiscard ]] int getLatencyInSamples () const;
 
 private:
