@@ -2,6 +2,9 @@
 
 #if JUCE_MAC
 	#include <CoreAudio/CoreAudio.h>
+#elif JUCE_WINDOWS
+	#include <windows.h>
+	#include <combaseapi.h>
 #endif
 
 #include <algorithm>
@@ -53,6 +56,63 @@ template <typename T>
 }
 //-----------------------------------------------------------------------------
 
+// The first audio system with an output device; without any device the first
+// one stays, it reports when a device appears
+[[ nodiscard ]] static std::unique_ptr<juce::AudioIODeviceType> createType ()
+{
+	using Creator = juce::AudioIODeviceType* ( * ) ();
+
+	static constexpr Creator	creators[]
+	{
+		[] { return juce::AudioIODeviceType::createAudioIODeviceType_WASAPI ( juce::WASAPIDeviceMode::shared ); },
+		[] { return juce::AudioIODeviceType::createAudioIODeviceType_CoreAudio (); },
+		[] { return juce::AudioIODeviceType::createAudioIODeviceType_ALSA (); },
+		[] { return juce::AudioIODeviceType::createAudioIODeviceType_JACK (); },
+	};
+
+	std::unique_ptr<juce::AudioIODeviceType>	first;
+
+	for ( const auto create : creators )
+	{
+		auto	candidate = std::unique_ptr<juce::AudioIODeviceType> ( create () );
+		if ( candidate == nullptr )
+			continue;
+
+		candidate->scanForDevices ();
+
+		if ( ! candidate->getDeviceNames ( false ).isEmpty () )
+			return candidate;
+
+		if ( first == nullptr )
+			first = std::move ( candidate );
+	}
+
+	return first;
+}
+//-----------------------------------------------------------------------------
+
+// Everything up to starting the callback. Returns the error, empty = all good
+[[ nodiscard ]] static juce::String openStereo ( juce::AudioIODevice& device, const double wantedRate, const int wantedBlock )
+{
+	if ( const auto error = device.getLastError (); error.isNotEmpty () )
+		return error;
+
+	juce::BigInteger	stereo;
+	stereo.setRange ( 0, 2, true );
+
+	const auto	rate = nearest ( device.getAvailableSampleRates (), wantedRate );
+	const auto	block = nearest ( device.getAvailableBufferSizes (), wantedBlock );
+
+	auto	error = device.open ( {}, stereo, rate, block );
+
+	// The block sizes on offer can depend on the sample rate
+	if ( const auto newBlock = nearest ( device.getAvailableBufferSizes (), wantedBlock ); error.isEmpty () && newBlock != block )
+		error = device.open ( {}, stereo, rate, newBlock );
+
+	return error;
+}
+//-----------------------------------------------------------------------------
+
 AudioOutput::AudioOutput () = default;
 //-----------------------------------------------------------------------------
 
@@ -68,7 +128,7 @@ AudioOutput::~AudioOutput ()
 }
 //-----------------------------------------------------------------------------
 
-juce::String AudioOutput::start ( juce::AudioSource& source, const double sampleRate, const int blockSize )
+void AudioOutput::start ( juce::AudioSource& source, const double sampleRate, const int blockSize )
 {
 	wantedRate = sampleRate;
 	wantedBlock = blockSize;
@@ -76,12 +136,63 @@ juce::String AudioOutput::start ( juce::AudioSource& source, const double sample
 
 	player.setSource ( &source );
 
-	const auto	error = update ();
+	#if JUCE_WINDOWS
+		openInBackground ();
+	#else
+		// CoreAudio devices report changes to the message thread while they open
+		updateAndLog ();
+		sendChangeMessage ();
+	#endif
+}
+//-----------------------------------------------------------------------------
+
+// The thread works with a device type of its own, the message thread's is not
+// touched. Only a device that opened cleanly is handed over, update () deals
+// with the rest
+void AudioOutput::openInBackground ()
+{
+	#if JUCE_WINDOWS
+		opener = std::thread ( [ this, name = chosen, rate = wantedRate, block = wantedBlock ]
+		{
+			// COM for this thread. The device outlives the thread, so its apartment has to as well
+			CO_MTA_USAGE_COOKIE	cookie;
+			if ( const auto hr = CoIncrementMTAUsage ( &cookie ); FAILED ( hr ) )
+				Z_WARN ( "COM init for the audio device failed: " << juce::String::toHexString ( int ( hr ) ) );
+
+			if ( const auto ownType = createType (); ownType != nullptr )
+			{
+				const auto	names = ownType->getDeviceNames ( false );
+				const auto	index = names.contains ( name ) ? names.indexOf ( name ) : ownType->getDefaultDeviceIndex ( false );
+
+				auto	candidate = std::unique_ptr<juce::AudioIODevice> ( names.isEmpty () ? nullptr : ownType->createDevice ( names[ index ], {} ) );
+
+				if ( candidate != nullptr && openStereo ( *candidate, rate, block ).isEmpty () )
+					opened = std::move ( candidate );
+			}
+
+			triggerAsyncUpdate ();
+		} );
+	#endif
+}
+//-----------------------------------------------------------------------------
+
+void AudioOutput::finishOpening ()
+{
+	opener.join ();
+
+	device = std::move ( opened );
+
+	if ( device != nullptr )
+	{
+		device->start ( &player );
+		Z_INFO ( "Audio output: " << device->getName () );
+	}
+
+	// Stays on this device, unless the choice or the default changed meanwhile
+	updateAndLog ();
 
 	// The devices are known now
 	sendChangeMessage ();
-
-	return error;
 }
 //-----------------------------------------------------------------------------
 
@@ -89,6 +200,13 @@ void AudioOutput::stop ()
 {
 	started = false;
 
+	if ( isOpening () )
+	{
+		opener.join ();
+		opened = nullptr;
+	}
+
+	cancelPendingUpdate ();
 	close ();
 	player.setSource ( nullptr );
 }
@@ -132,8 +250,7 @@ void AudioOutput::audioDeviceListChanged ()
 		refused.clear ();
 	}
 
-	if ( const auto error = update (); error.isNotEmpty () )
-		Z_WARN ( "Audio device: " << error );
+	updateAndLog ();
 
 	if ( listChanged )
 		sendChangeMessage ();
@@ -142,6 +259,12 @@ void AudioOutput::audioDeviceListChanged ()
 
 void AudioOutput::handleAsyncUpdate ()
 {
+	if ( isOpening () )
+	{
+		finishOpening ();
+		return;
+	}
+
 	// The new default can be a device the last scan hasn't seen yet
 	type->scanForDevices ();
 
@@ -149,39 +272,12 @@ void AudioOutput::handleAsyncUpdate ()
 }
 //-----------------------------------------------------------------------------
 
-// The first audio system with an output device; without any device the first
-// one stays, it reports when a device appears
 bool AudioOutput::hasType ()
 {
 	if ( type != nullptr )
 		return true;
 
-	using Creator = juce::AudioIODeviceType* ( * ) ();
-
-	static constexpr Creator	creators[]
-	{
-		[] { return juce::AudioIODeviceType::createAudioIODeviceType_WASAPI ( juce::WASAPIDeviceMode::shared ); },
-		[] { return juce::AudioIODeviceType::createAudioIODeviceType_CoreAudio (); },
-		[] { return juce::AudioIODeviceType::createAudioIODeviceType_ALSA (); },
-		[] { return juce::AudioIODeviceType::createAudioIODeviceType_JACK (); },
-	};
-
-	for ( const auto create : creators )
-	{
-		auto	candidate = std::unique_ptr<juce::AudioIODeviceType> ( create () );
-		if ( candidate == nullptr )
-			continue;
-
-		candidate->scanForDevices ();
-
-		const auto	hasDevices = ! candidate->getDeviceNames ( false ).isEmpty ();
-
-		if ( hasDevices || type == nullptr )
-			type = std::move ( candidate );
-
-		if ( hasDevices )
-			break;
-	}
+	type = createType ();
 
 	if ( type == nullptr )
 		return false;
@@ -205,7 +301,8 @@ bool AudioOutput::isPlayingOn ( const int index ) const
 // Moves the playback to the device it should be on, if it isn't there already
 juce::String AudioOutput::update ()
 {
-	if ( ! started )
+	// The background opening calls again when it is done
+	if ( ! started || isOpening () )
 		return {};
 
 	if ( ! hasType () )
@@ -241,6 +338,13 @@ juce::String AudioOutput::update ()
 }
 //-----------------------------------------------------------------------------
 
+void AudioOutput::updateAndLog ()
+{
+	if ( const auto error = update (); error.isNotEmpty () )
+		Z_WARN ( "Audio device: " << error );
+}
+//-----------------------------------------------------------------------------
+
 juce::String AudioOutput::open ( const juce::String& name )
 {
 	close ();
@@ -249,22 +353,7 @@ juce::String AudioOutput::open ( const juce::String& name )
 	if ( device == nullptr )
 		return "The device can't be opened, another application may be using it";
 
-	auto	error = device->getLastError ();
-
-	if ( error.isEmpty () )
-	{
-		juce::BigInteger	stereo;
-		stereo.setRange ( 0, 2, true );
-
-		const auto	rate = nearest ( device->getAvailableSampleRates (), wantedRate );
-		const auto	block = nearest ( device->getAvailableBufferSizes (), wantedBlock );
-
-		error = device->open ( {}, stereo, rate, block );
-
-		// The block sizes on offer can depend on the sample rate
-		if ( const auto newBlock = nearest ( device->getAvailableBufferSizes (), wantedBlock ); error.isEmpty () && newBlock != block )
-			error = device->open ( {}, stereo, rate, newBlock );
-	}
+	auto	error = openStereo ( *device, wantedRate, wantedBlock );
 
 	if ( error.isEmpty () )
 	{

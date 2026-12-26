@@ -2,6 +2,8 @@
 
 #include <JuceHeader.h>
 
+#include <thread>
+
 //-----------------------------------------------------------------------------
 
 // Plays an audio source on the chosen output device, or on whatever the system
@@ -22,9 +24,9 @@ public:
 	~AudioOutput () override;
 
 	// Opens the chosen device, the system default without a choice. The rate and block
-	// size are wishes, the device gets the nearest it supports. Returns the error of the
-	// chosen device, empty = all good
-	[[ nodiscard ]] juce::String start ( juce::AudioSource& source, double sampleRate, int blockSize );
+	// size are wishes, the device gets the nearest it supports. On Windows it opens in the
+	// background, that takes a third of a second
+	void start ( juce::AudioSource& source, double sampleRate, int blockSize );
 	void stop ();
 
 	// An empty name is the system default; opened by start () or setDevice ()
@@ -58,15 +60,24 @@ private:
 	int		wantedBlock = 0;
 	bool	started = false;
 
+	// The first opening. The thread hands its device over through opened
+	std::thread								opener;
+	std::unique_ptr<juce::AudioIODevice>	opened;
+
+	[[ nodiscard ]] bool isOpening () const		{	return opener.joinable ();	}
+	void openInBackground ();
+	void finishOpening ();
+
 	// juce::AudioIODeviceType::Listener
 	void audioDeviceListChanged () override;
 
-	// juce::AsyncUpdater: the system default changed
+	// juce::AsyncUpdater: the background opening is done, or the system default changed
 	void handleAsyncUpdate () override;
 
 	[[ nodiscard ]] bool hasType ();
 	[[ nodiscard ]] bool isPlayingOn ( int index ) const;
 	[[ nodiscard ]] juce::String update ();
+	void updateAndLog ();
 	[[ nodiscard ]] juce::String open ( const juce::String& name );
 	void close ();
 
