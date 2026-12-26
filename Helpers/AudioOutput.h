@@ -1,0 +1,70 @@
+#pragma once
+
+#include <JuceHeader.h>
+
+//-----------------------------------------------------------------------------
+
+// Plays an audio source on the chosen output device, or on whatever the system
+// uses by default. Follows devices coming and going: a missing chosen device is
+// replaced by the default until it returns. Broadcasts when the device list
+// changed. Message thread only.
+// In place of juce::AudioDeviceManager, which waits for the system's MIDI
+// service at startup and doesn't follow the default device
+class AudioOutput final
+	: public juce::ChangeBroadcaster
+	, private juce::AudioIODeviceType::Listener
+	, private juce::AsyncUpdater
+{
+public:
+	static constexpr auto	systemDefault = "System default";
+
+	AudioOutput ();
+	~AudioOutput () override;
+
+	// The rate and block size are wishes, the device gets the nearest it supports.
+	// Returns the error of the chosen device, empty = all good
+	[[ nodiscard ]] juce::String start ( juce::AudioSource& source, const juce::String& deviceName, double sampleRate, int blockSize );
+	void stop ();
+
+	// An empty name is the system default. Returns the error, empty = all good
+	[[ nodiscard ]] juce::String setDevice ( const juce::String& deviceName );
+
+	// The chosen device, also while it is missing
+	[[ nodiscard ]] const juce::String& getChosenDevice () const	{	return chosen;	}
+
+	[[ nodiscard ]] juce::StringArray getDeviceNames ();
+	[[ nodiscard ]] int getLatencyInSamples () const;
+
+private:
+	class DefaultDeviceListener;
+
+	std::unique_ptr<juce::AudioIODeviceType>	type;
+	std::unique_ptr<juce::AudioIODevice>		device;
+	std::unique_ptr<DefaultDeviceListener>		defaultListener;
+	juce::AudioSourcePlayer						player;
+
+	juce::String		chosen { systemDefault };
+	juce::StringArray	knownNames;
+
+	// Refused to open, not tried again until the device list changes
+	juce::StringArray	refused;
+
+	double	wantedRate = 0.0;
+	int		wantedBlock = 0;
+	bool	started = false;
+
+	// juce::AudioIODeviceType::Listener
+	void audioDeviceListChanged () override;
+
+	// juce::AsyncUpdater: the system default changed
+	void handleAsyncUpdate () override;
+
+	[[ nodiscard ]] bool hasType ();
+	[[ nodiscard ]] bool isPlayingOn ( int index ) const;
+	[[ nodiscard ]] juce::String update ();
+	[[ nodiscard ]] juce::String open ( const juce::String& name );
+	void close ();
+
+	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR ( AudioOutput )
+};
+//-----------------------------------------------------------------------------

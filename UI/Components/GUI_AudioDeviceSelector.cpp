@@ -3,6 +3,7 @@
 
 #include "ultra-shared/UI/Components/GUI_AudioDeviceSelector.h"
 
+#include "ultra-shared/Helpers/AudioOutput.h"
 #include "ultra-shared/Resources/Strings.h"
 
 //-----------------------------------------------------------------------------
@@ -12,7 +13,7 @@ GUI_AudioDeviceSelector::GUI_AudioDeviceSelector ()
 {
 	// Output device drop-down
 	outputDeviceDropDown.setTitle ( juce::SharedResourcePointer<Strings> ()->get ( "settings/sound_output" ) );
-	outputDeviceDropDown.onChange = [ this ] { updateConfig ( true, false, false ); };
+	outputDeviceDropDown.onChange = [ this ] { setCurrentOutputDevice ( outputDeviceDropDown.getText () ); };
 
 	addAndMakeVisible ( outputDeviceDropDown );
 }
@@ -20,8 +21,8 @@ GUI_AudioDeviceSelector::GUI_AudioDeviceSelector ()
 
 GUI_AudioDeviceSelector::~GUI_AudioDeviceSelector ()
 {
-	if ( manager )
-		manager->removeChangeListener ( this );
+	if ( output )
+		output->removeChangeListener ( this );
 }
 //-----------------------------------------------------------------------------
 
@@ -31,38 +32,37 @@ void GUI_AudioDeviceSelector::resized ()
 }
 //-----------------------------------------------------------------------------
 
-void GUI_AudioDeviceSelector::setAudioDeviceManager ( juce::AudioDeviceManager& m )
+void GUI_AudioDeviceSelector::setAudioOutput ( AudioOutput& o )
 {
-	if ( manager )
-		manager->removeChangeListener ( this );
+	if ( output )
+		output->removeChangeListener ( this );
 
-	manager = &m;
-	type = m.getAvailableDeviceTypes ()[ 0 ];
+	output = &o;
+	output->addChangeListener ( this );
 
-	type->scanForDevices ();
-
-	// "System default" is the OS default output, not whatever happens to be open
-	defaultOutputDevice = type->getDeviceNames ( false )[ type->getDefaultDeviceIndex ( false ) ];
-
-	manager->addChangeListener ( this );
-
-	updateAllControls ();
+	updateDropDown ();
 }
 //-----------------------------------------------------------------------------
 
 void GUI_AudioDeviceSelector::setCurrentOutputDevice ( const juce::String& deviceName )
 {
-	const auto	devs = getOutputNames ();
-	const auto	index = std::max ( 0, devs.indexOf ( deviceName ) );
+	if ( deviceName != output->getChosenDevice () )
+	{
+		if ( const auto error = output->setDevice ( deviceName ); error.isNotEmpty () )
+			messageBox = juce::AlertWindow::showScopedAsync ( juce::MessageBoxOptions ().withIconType ( juce::MessageBoxIconType::WarningIcon )
+																		  .withTitle ( "Error when trying to open audio device!" )
+																		  .withMessage ( error )
+																		  .withButton ( "OK", 0 ),
+												   nullptr );
+	}
 
-	currentOutputDevice = devs[ index ];
-	outputDeviceDropDown.setSelectedId ( index + 1, juce::sendNotification );
+	updateDropDown ();
 }
 //-----------------------------------------------------------------------------
 
-juce::StringArray GUI_AudioDeviceSelector::getOutputNames ()
+juce::StringArray GUI_AudioDeviceSelector::getOutputNames () const
 {
-	auto	devs = type->getDeviceNames ( false );
+	auto	devs = output->getDeviceNames ();
 
 	#if JUCE_LINUX
 		// ALSA lists every plugin and route. Kept: JACK and each card's direct
@@ -100,169 +100,31 @@ juce::StringArray GUI_AudioDeviceSelector::getOutputNames ()
 		}
 	#endif
 
+	// An unplugged device stays selected, it plays again once it's back
+	const auto&	chosen = output->getChosenDevice ();
+
+	if ( chosen != AudioOutput::systemDefault )
+		devs.addIfNotAlreadyThere ( chosen );
+
 	devs.sortNatural ();
-	devs.insert ( 0, "System default" );
+	devs.insert ( 0, AudioOutput::systemDefault );
 
 	return devs;
 }
 //-----------------------------------------------------------------------------
 
-void GUI_AudioDeviceSelector::updateConfig ( bool updateOutputDevice, bool updateSampleRate, bool updateBufferSize )
+void GUI_AudioDeviceSelector::updateDropDown ()
 {
-	auto	config = manager->getAudioDeviceSetup ();
+	const auto	devs = getOutputNames ();
 
-	juce::String	error;
-
-	if ( updateOutputDevice )
-	{
-		currentOutputDevice = outputDeviceDropDown.getText ();
-		config.outputDeviceName = outputDeviceDropDown.getSelectedId () <= 1 ? defaultOutputDevice : currentOutputDevice;
-
-		config.useDefaultOutputChannels = true;
-
-		error = manager->setAudioDeviceSetup ( config, true );
-
-		updateSelectedOutput ();
-	}
-/*	else if ( updateSampleRate )
-	{
-		if ( sampleRateDropDown->getSelectedId () > 0 )
-		{
-			config.sampleRate = sampleRateDropDown->getSelectedId ();
-			error = manager->setAudioDeviceSetup ( config, true );
-		}
-	}
-	else if ( updateBufferSize )
-	{
-		if ( bufferSizeDropDown->getSelectedId () > 0 )
-		{
-			config.bufferSize = bufferSizeDropDown->getSelectedId ();
-			error = manager->setAudioDeviceSetup ( config, true );
-		}
-	}*/
-
-	if ( error.isNotEmpty () )
-		messageBox = juce::AlertWindow::showScopedAsync ( juce::MessageBoxOptions ().withIconType ( juce::MessageBoxIconType::WarningIcon )
-																	  .withTitle ( "Error when trying to open audio device!" )
-																	  .withMessage ( error )
-																	  .withButton ( "OK", 0 ),
-												   nullptr );
-}
-//-----------------------------------------------------------------------------
-
-void GUI_AudioDeviceSelector::updateAllControls ()
-{
-	updateOutputsComboBox ();
-
-	if ( auto* currentDevice = manager->getCurrentAudioDevice () )
-	{
-		updateSampleRateComboBox ( currentDevice );
-		updateBufferSizeComboBox ( currentDevice );
-	}
-	else
-	{
-		jassert ( manager && ! manager->getCurrentAudioDevice () ); // not the correct device type!
-
-/*		sampleRateDropDown.reset ();
-		bufferSizeDropDown.reset ();*/
-
-		outputDeviceDropDown.setSelectedId ( 1, juce::dontSendNotification );
-	}
-
-	sendLookAndFeelChange ();
+	outputDeviceDropDown.clear ( juce::dontSendNotification );
+	outputDeviceDropDown.addItemList ( devs, 1 );
+	outputDeviceDropDown.setSelectedId ( devs.indexOf ( output->getChosenDevice () ) + 1, juce::dontSendNotification );
 }
 //-----------------------------------------------------------------------------
 
 void GUI_AudioDeviceSelector::changeListenerCallback ( juce::ChangeBroadcaster* /*source*/ )
 {
-	updateAllControls ();
-}
-//-----------------------------------------------------------------------------
-
-void GUI_AudioDeviceSelector::updateSelectedOutput ()
-{
-	const auto	devs = getOutputNames ();
-	const auto	index = std::max ( 0, devs.indexOf ( currentOutputDevice ) );
-
-	outputDeviceDropDown.setSelectedId ( index + 1, juce::dontSendNotification );
-}
-//-----------------------------------------------------------------------------
-
-void GUI_AudioDeviceSelector::updateOutputsComboBox ()
-{
-	outputDeviceDropDown.clear ( juce::dontSendNotification );
-
-	const auto	devs = getOutputNames ();
-
-	for ( auto i = 0; i < devs.size (); ++i )
-		outputDeviceDropDown.addItem ( devs[ i ], i + 1 );
-
-	outputDeviceDropDown.setSelectedId ( -1, juce::dontSendNotification );
-
-	updateSelectedOutput ();
-}
-//-----------------------------------------------------------------------------
-
-void GUI_AudioDeviceSelector::updateSampleRateComboBox ( juce::AudioIODevice* currentDevice )
-{
-/*	if ( ! sampleRateDropDown )
-	{
-		sampleRateDropDown = std::make_unique<GUI_ComboBox> ( "sample-rate" );
-		addAndMakeVisible ( sampleRateDropDown.get () );
-	}
-	else
-	{
-		sampleRateDropDown->clear ();
-		sampleRateDropDown->onChange = nullptr;
-	}
-
-	const auto getFrequencyString = [] ( int rate ) { return juce::String ( rate ) + " Hz"; };
-
-	for ( auto rate : currentDevice->getAvailableSampleRates () )
-	{
-		const auto intRate = int ( std::lround ( rate ) );
-		sampleRateDropDown->addItem ( getFrequencyString ( intRate ), intRate );
-	}
-
-	const auto intRate = int ( std::lround ( currentDevice->getCurrentSampleRate () ) );
-	sampleRateDropDown->setText ( getFrequencyString ( intRate ), juce::dontSendNotification );
-
-	sampleRateDropDown->onChange = [ this ] { updateConfig ( false, true, false ); };*/
-}
-//-----------------------------------------------------------------------------
-
-void GUI_AudioDeviceSelector::updateBufferSizeComboBox ( juce::AudioIODevice* currentDevice )
-{
-/*	if ( ! bufferSizeDropDown )
-	{
-		bufferSizeDropDown = std::make_unique<GUI_ComboBox> ( "buffer-size" );
-		addAndMakeVisible ( bufferSizeDropDown.get () );
-	}
-	else
-	{
-		bufferSizeDropDown->clear ();
-		bufferSizeDropDown->onChange = nullptr;
-	}
-
-	auto	currentRate = currentDevice->getCurrentSampleRate ();
-
-	if ( currentRate == 0.0 )
-		currentRate = 44100.0;
-
-	auto getBufferSizeText = [] ( int bs, double currentRate )
-	{
-		return juce::String ( bs ) + " samples (" + juce::String ( bs * 1000.0 / currentRate, 1 ) + " ms)";
-	};
-
-	for ( auto bs : currentDevice->getAvailableBufferSizes () )
-		bufferSizeDropDown->addItem ( getBufferSizeText ( bs, currentRate ), bs );
-
-	const auto bufferSizeSamples = currentDevice->getCurrentBufferSizeSamples ();
-	bufferSizeDropDown->setText ( getBufferSizeText ( bufferSizeSamples, currentRate ), juce::dontSendNotification );
-
-	bufferSizeDropDown->onChange = [ this ]
-	{
-		updateConfig ( false, false, true );
-	};*/
+	updateDropDown ();
 }
 //-----------------------------------------------------------------------------
