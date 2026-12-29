@@ -9,6 +9,26 @@
 
 //-------------------------------------------------------------------------------------------------
 
+// A failed font load falls back to the system font: ugly, but alive
+static juce::Typeface::Ptr loadFont ( const juce::String& name )
+{
+	const auto	mb = datasource::loadData ( "UI/fonts/" + name );
+
+	if ( mb.getSize () == 0 )
+	{
+		Z_ERR ( "Font file failed to load (" << name << ")" );
+		return juce::Typeface::Ptr {};
+	}
+
+	auto	typeface = juce::Typeface::createSystemTypefaceFor ( mb.getData (), mb.getSize () );
+
+	if ( typeface == nullptr )
+		Z_ERR ( "Font file not parseable (" << name << ")" );
+
+	return typeface;
+}
+//-----------------------------------------------------------------------------
+
 const juce::FontOptions& GUI_LookAndFeel::fontWeighted ( const int weight )
 {
 	// The cache below is unlocked, message thread only
@@ -41,6 +61,25 @@ const juce::FontOptions& GUI_LookAndFeel::monoWeighted ( const int weight )
 }
 //-----------------------------------------------------------------------------
 
+const juce::FontOptions& GUI_LookAndFeel::italicWeighted ( const int weight )
+{
+	// The cache below is unlocked, message thread only
+	JUCE_ASSERT_MESSAGE_THREAD
+
+	if ( const auto it = italicFontCache.find ( weight ); it != italicFontCache.end () )
+		return it->second;
+
+	if ( italicBase == nullptr )
+		italicBase = loadFont ( "Figtree-Italic-VariableFont_wght.ttf" );
+
+	const juce::FontVariableSetting	settings[] = { { "wght", float ( weight ) } };
+
+	const auto	typeface = italicBase != nullptr ? italicBase->cloneWithVariableSettings ( settings ) : juce::Typeface::Ptr {};
+
+	return italicFontCache.emplace ( weight, typeface != nullptr ? juce::FontOptions ( typeface ) : juce::FontOptions () ).first->second;
+}
+//-----------------------------------------------------------------------------
+
 GUI_LookAndFeel::GUI_LookAndFeel ()
 {
 	//
@@ -52,25 +91,6 @@ GUI_LookAndFeel::GUI_LookAndFeel ()
 	// Populate fonts table
 	//
 	{
-		// A failed font load falls back to the system font: ugly, but alive
-		auto loadFont = [] ( const juce::String& name )
-		{
-			const auto	mb = datasource::loadData ( "UI/fonts/" + name );
-
-			if ( mb.getSize () == 0 )
-			{
-				Z_ERR ( "Font file failed to load (" << name << ")" );
-				return juce::Typeface::Ptr {};
-			}
-
-			auto	typeface = juce::Typeface::createSystemTypefaceFor ( mb.getData (), mb.getSize () );
-
-			if ( typeface == nullptr )
-				Z_ERR ( "Font file not parseable (" << name << ")" );
-
-			return typeface;
-		};
-
 		// The base variable fonts; Figtree gets per-weight clones cached on
 		// demand in fontWeighted (), the mono face clones in monoFontPoints ()
 		figtreeBase = loadFont ( "Figtree-VariableFont_wght.ttf" );

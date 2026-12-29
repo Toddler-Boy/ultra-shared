@@ -43,6 +43,9 @@ namespace UI
 	// A role would silently convert to a point size - font ( role ) is the way
 	juce::Font fontSized ( UI::fonts::Role, int = 0 ) = delete;
 
+	// The italic of fontSized ()
+	[[ nodiscard ]] juce::Font italicFontSized ( float points, int weight = 500 );
+
 	// Themed font role (theme "fonts:" section), resolved on every call so a
 	// theme hot-reload takes effect on the next repaint
 	[[ nodiscard ]] juce::Font font ( UI::fonts::Role role );

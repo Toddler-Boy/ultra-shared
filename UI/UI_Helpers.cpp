@@ -183,6 +183,14 @@ juce::Font UI::fontSized ( const float points, const int weight )
 }
 //-----------------------------------------------------------------------------
 
+juce::Font UI::italicFontSized ( const float points, const int weight )
+{
+	auto&	laf = static_cast<GUI_LookAndFeel&> ( juce::LookAndFeel::getDefaultLookAndFeel () );
+
+	return laf.italicFontPoints ( points, weight );
+}
+//-----------------------------------------------------------------------------
+
 juce::Font UI::font ( const UI::fonts::Role role )
 {
 	const auto	def = fontDef ( role );

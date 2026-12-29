@@ -47,6 +47,14 @@ public:
 		return f.withHeight ( f.getHeight () );
 	}
 
+	// Italic variant of fontPoints (), its font file loads on first use
+	[[ nodiscard ]] juce::Font italicFontPoints ( const float points, const int weight )
+	{
+		const auto	f = juce::Font ( italicWeighted ( weight ).withPointHeight ( points ) );
+
+		return f.withHeight ( f.getHeight () );
+	}
+
 	//
 	// Standard JUCE look and feel functions
 	//
@@ -199,14 +207,17 @@ private:
 	// 300-900), any in-between value works
 	[[ nodiscard ]] const juce::FontOptions& fontWeighted ( int weight );
 	[[ nodiscard ]] const juce::FontOptions& monoWeighted ( int weight );
+	[[ nodiscard ]] const juce::FontOptions& italicWeighted ( int weight );
 
 	juce::Typeface::Ptr							figtreeBase;
 	std::unordered_map<int, juce::FontOptions>	fontCache;
 	std::unordered_map<int, juce::FontOptions>	monoFontCache;
+	std::unordered_map<int, juce::FontOptions>	italicFontCache;
 
 	juce::FontOptions	defaultFont;
 
 	juce::Typeface::Ptr	monoBase;
+	juce::Typeface::Ptr	italicBase;
 
 	// Rendered into the transparent margin around the menu body (part of the JUCE border)
 	static constexpr int	menuShadowMargin = 11;
