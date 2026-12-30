@@ -239,6 +239,18 @@ int AudioOutput::getLatencyInSamples () const
 }
 //-----------------------------------------------------------------------------
 
+int AudioOutput::getBlockSize () const
+{
+	return device != nullptr ? device->getCurrentBufferSizeSamples () : 0;
+}
+//-----------------------------------------------------------------------------
+
+double AudioOutput::getSampleRate () const
+{
+	return device != nullptr ? device->getCurrentSampleRate () : 0.0;
+}
+//-----------------------------------------------------------------------------
+
 void AudioOutput::audioDeviceListChanged ()
 {
 	const auto	names = type->getDeviceNames ( false );

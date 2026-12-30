@@ -40,7 +40,11 @@ public:
 
 	// Empty before start (), listing them takes a while
 	[[ nodiscard ]] juce::StringArray getDeviceNames () const;
+
+	// All 0 without a device
 	[[ nodiscard ]] int getLatencyInSamples () const;
+	[[ nodiscard ]] int getBlockSize () const;
+	[[ nodiscard ]] double getSampleRate () const;
 
 private:
 	class DefaultDeviceListener;
