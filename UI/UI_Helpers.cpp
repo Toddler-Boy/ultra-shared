@@ -8,6 +8,8 @@
 #include "ultra-shared/Resources/Theme.h"
 #include "ultra-shared/UI/GUI_LookAndFeel.h"
 
+#include "UI/ui-colors.h"
+
 //-----------------------------------------------------------------------------
 
 namespace UI
@@ -27,6 +29,42 @@ void UI::setShades ( const juce::Colour col1, const juce::Colour col2 ) noexcept
 juce::Colour UI::getShade ( const float blend ) noexcept
 {
 	return startColor.interpolatedWith ( endColor, blend );
+}
+//-----------------------------------------------------------------------------
+
+void UI::updateDerivedColors ( juce::LookAndFeel& laf )
+{
+	const auto	window = laf.findColour ( UI::colors::window );
+	const auto	text = laf.findColour ( UI::colors::text );
+
+	setShades ( window, text );
+
+	const auto	dark = getShade ( 0.1f );
+
+	laf.setColour ( juce::ResizableWindow::backgroundColourId, window );
+	laf.setColour ( juce::TextEditor::backgroundColourId, dark );
+	laf.setColour ( juce::TextButton::buttonColourId, juce::Colours::orangered );
+
+	laf.setColour ( UI::colors::bento, window );
+	laf.setColour ( UI::colors::textMuted, getShade ( 0.5f ) );
+	laf.setColour ( UI::colors::accentBright, getColorWithPerceivedBrightness ( laf.findColour ( UI::colors::accent ), 0.6f ) );
+
+	laf.setColour ( juce::TooltipWindow::backgroundColourId, dark );
+
+	laf.setColour ( juce::ScrollBar::backgroundColourId, getShade ( 1.0f / 32.0f ) );
+	laf.setColour ( juce::ScrollBar::thumbColourId, getShade ( 0.25f ) );
+	laf.setColour ( juce::ScrollBar::trackColourId, getShade ( 0.5f ) );
+
+	const auto	combo = getShade ( 0.2f );
+
+	laf.setColour ( juce::ComboBox::backgroundColourId, combo );
+	laf.setColour ( juce::ComboBox::buttonColourId, combo );
+	laf.setColour ( juce::ComboBox::textColourId, text );
+	laf.setColour ( juce::ComboBox::arrowColourId, text );
+
+	laf.setColour ( juce::PopupMenu::backgroundColourId, dark );
+	laf.setColour ( juce::PopupMenu::textColourId, text );
+	laf.setColour ( juce::PopupMenu::highlightedBackgroundColourId, combo );
 }
 //-----------------------------------------------------------------------------
 

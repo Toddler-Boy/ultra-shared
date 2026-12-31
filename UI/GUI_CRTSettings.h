@@ -39,7 +39,73 @@ public:
 
 	// this
 	[[ nodiscard ]] VIC2_Render::settings getVIC2SettingsFromPreferences () const;
-	[[ nodiscard ]] lime::CRTEmulation::settings getCRTEmulationSettingsFromPreferences () const;
+
+	#if JUCE_MODULE_AVAILABLE_lime_CRTEmulation
+		[[ nodiscard ]] lime::CRTEmulation::settings getCRTEmulationSettingsFromPreferences () const;
+	#endif
+
+	// All numbers and switches, into any struct with the names of ultraCRT::Settings
+	template <typename T>
+	void copyPreferencesTo ( T& set ) const
+	{
+		set.overlay = preferences->get<bool> ( "overlay/enabled" );
+		set.overlayDaytime = int8_t ( preferences->get<int> ( "overlay/daytime" ) );
+		set.overlayBezel = int8_t ( preferences->get<int> ( "overlay/bezel" ) );
+		set.overlayShadow = int8_t ( preferences->get<int> ( "overlay/shadow" ) );
+		set.overlayZoom = int8_t ( preferences->get<int> ( "overlay/zoom" ) );
+		set.overlayDust = int8_t ( preferences->get<int> ( "overlay/dust" ) );
+		set.overlayBloom = int8_t ( preferences->get<int> ( "overlay/bloom" ) );
+		set.overlayChromaticAberration = int8_t ( preferences->get<int> ( "overlay/chromatic-aberration" ) );
+		set.overlayGrain = int8_t ( preferences->get<int> ( "overlay/grain" ) );
+		set.brightness = int8_t ( preferences->get<int> ( "tv/brightness" ) );
+		set.contrast = int8_t ( preferences->get<int> ( "tv/contrast" ) );
+		set.saturation = int8_t ( preferences->get<int> ( "tv/saturation" ) );
+		set.tint = int8_t ( preferences->get<int> ( "tv/tint" ) );
+		set.overscan = int8_t ( preferences->get<int> ( "tv/overscan" ) );
+		set.crtEmulation = preferences->get<bool> ( "crt/emulation" );
+		set.encJailbars = int8_t ( preferences->get<int> ( "crt/jailbars" ) );
+		set.decNoise = int8_t ( preferences->get<int> ( "crt/noise" ) );
+		set.decSharpening = int8_t ( preferences->get<int> ( "crt/sharpening" ) );
+		set.decLumaBlur = int8_t ( preferences->get<int> ( "crt/luma-blur" ) );
+		set.decChromaBlur = int8_t ( preferences->get<int> ( "crt/chroma-blur" ) );
+		set.decCrosstalk = int8_t ( preferences->get<int> ( "crt/crosstalk" ) );
+		set.decPALPhase = preferences->get<float> ( "crt/phase" );
+		set.decHannover = int8_t ( preferences->get<int> ( "crt/hannover" ) );
+		set.decRainbowing = int8_t ( preferences->get<int> ( "crt/rainbowing" ) );
+		set.decPhaseError = int8_t ( preferences->get<int> ( "crt/drift" ) );
+		set.crtCurve = int8_t ( preferences->get<int> ( "crt/curve" ) );
+		set.crtRotation = int8_t ( preferences->get<int> ( "crt/rotation" ) );
+		set.crtBleed = int8_t ( preferences->get<int> ( "crt/bleed" ) );
+		set.crtBleedRed = preferences->get<YamlFile::vec2i> ( "crt/bleed-red" );
+		set.crtBleedGreen = preferences->get<YamlFile::vec2i> ( "crt/bleed-green" );
+		set.crtBleedBlue = preferences->get<YamlFile::vec2i> ( "crt/bleed-blue" );
+		set.crtConvergence = int8_t ( preferences->get<int> ( "crt/convergence" ) );
+		set.crtHwave = int8_t ( preferences->get<int> ( "crt/h-wave" ) );
+		set.crtBloomExpansion = int8_t ( preferences->get<int> ( "crt/expansion" ) );
+		set.crtScanlines = int8_t ( preferences->get<int> ( "crt/scanlines" ) );
+		set.crtMask = int8_t ( preferences->get<int> ( "crt/mask" ) );
+		set.crtPhosphorDecay = int8_t ( preferences->get<int> ( "crt/phosphor-decay" ) );
+		set.crtVignette = int8_t ( preferences->get<int> ( "crt/vignette" ) );
+		set.crtAdjacentExcitation = int8_t ( preferences->get<int> ( "crt/adjacent" ) );
+		set.crtHalation = int8_t ( preferences->get<int> ( "crt/halation" ) );
+		set.crtAmbient = int8_t ( preferences->get<int> ( "crt/ambient" ) );
+		set.crtReflections = int8_t ( preferences->get<int> ( "crt/reflection" ) );
+		set.webcam = preferences->get<bool> ( "webcam/enabled" );
+		set.webcamBrightness = int8_t ( preferences->get<int> ( "webcam/brightness" ) );
+		set.webcamContrast = int8_t ( preferences->get<int> ( "webcam/contrast" ) );
+		set.webcamSaturation = int8_t ( preferences->get<int> ( "webcam/saturation" ) );
+		set.webcamZoom = int8_t ( preferences->get<int> ( "webcam/zoom" ) );
+	}
+
+	// One of the files in the drop-downs, ours or one of the user's own
+	struct Choice
+	{
+		juce::String	name;
+		bool			isUser = false;
+	};
+
+	[[ nodiscard ]] Choice getOverlayChoice () const;
+	[[ nodiscard ]] Choice getMaskChoice () const;
 
 	// Re-syncs the choice highlights and the palette widget with the preferences
 	void updateCRTsettingsUI ();

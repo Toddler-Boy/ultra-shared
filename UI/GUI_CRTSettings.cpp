@@ -40,8 +40,17 @@ void GUI_CRTSettings::resized ()
 	// (the preset-save body); refreshed again when the dialog opens
 	settingsLayout.setConstant ( "viewY", pos.y );
 
-	UI::setLayout ( settingsLayout, {	"UI/layouts/constants.json",
-										"UI/layouts/crt-settings.json" } );
+	auto updateLayout = [ this ]
+	{
+		UI::setLayout ( settingsLayout, {	"UI/layouts/constants.json",
+											"UI/layouts/crt-settings.json" } );
+	};
+
+	updateLayout ();
+
+	// The first time it makes the components, before the content they're in has a width
+	if ( settingsComponentMap.empty () )
+		updateLayout ();
 
 	settingsViewport.setViewPosition ( pos );
 
@@ -129,95 +138,50 @@ static std::pair<juce::String, bool> parseMarkedName ( const juce::String& value
 }
 //-----------------------------------------------------------------------------
 
-juce::String GUI_CRTSettings::currentOverlayName () const
+GUI_CRTSettings::Choice GUI_CRTSettings::getOverlayChoice () const
 {
-	return parseMarkedName ( preferences->get<juce::String> ( "overlay/bitmap" ) ).first;
+	const auto [ name, isUser ] = parseMarkedName ( preferences->get<juce::String> ( "overlay/bitmap" ) );
+
+	return { name, isUser };
 }
 //-----------------------------------------------------------------------------
 
+GUI_CRTSettings::Choice GUI_CRTSettings::getMaskChoice () const
+{
+	const auto [ name, isUser ] = parseMarkedName ( preferences->get<juce::String> ( "crt/mask-bitmap" ) );
+
+	return { name, isUser };
+}
+//-----------------------------------------------------------------------------
+
+juce::String GUI_CRTSettings::currentOverlayName () const
+{
+	return getOverlayChoice ().name;
+}
+//-----------------------------------------------------------------------------
+
+#if JUCE_MODULE_AVAILABLE_lime_CRTEmulation
 lime::CRTEmulation::settings GUI_CRTSettings::getCRTEmulationSettingsFromPreferences () const
 {
 	auto	set = lime::CRTEmulation::settings {};
 
-	// Overlay settings
-	set.overlay = preferences->get<bool> ( "overlay/enabled" );
+	copyPreferencesTo ( set );
 
-	// lime only ever sees the plain name; the content loader learns here which
-	// variant (factory or user) backs it
-	{
-		const auto [ name, isUser ] = parseMarkedName ( preferences->get<juce::String> ( "overlay/bitmap" ) );
+	// lime only ever sees the plain names; the content loader learns here which
+	// variants (factory or user) back them
+	const auto	overlay = getOverlayChoice ();
+	const auto	mask = getMaskChoice ();
 
-		set.overlayProfile = name;
-		datasource::setActiveUserOverlay ( isUser ? name : juce::String () );
-	}
-
-	set.overlayDaytime = preferences->get<int> ( "overlay/daytime" );
-	set.overlayBezel = preferences->get<int> ( "overlay/bezel" );
-	set.overlayShadow = preferences->get<int> ( "overlay/shadow" );
-	set.overlayZoom = preferences->get<int> ( "overlay/zoom" );
-	set.overlayDust = preferences->get<int> ( "overlay/dust" );
-	set.overlayBloom = preferences->get<int> ( "overlay/bloom" );
-	set.overlayChromaticAberration = preferences->get<int> ( "overlay/chromatic-aberration" );
-	set.overlayGrain = preferences->get<int> ( "overlay/grain" );
-
-	// TV settings that affect CRT emulation
-	set.brightness = preferences->get<int> ( "tv/brightness" );
-	set.contrast = preferences->get<int> ( "tv/contrast" );
-	set.saturation = preferences->get<int> ( "tv/saturation" );
-	set.tint = preferences->get<int> ( "tv/tint" );
-	set.overscan = preferences->get<int> ( "tv/overscan" );
-
-	// CRT emulation itself
-	set.crtEmulation = preferences->get<bool> ( "crt/emulation" );
-	set.encJailbars = preferences->get<int> ( "crt/jailbars" );
-	set.decNoise = preferences->get<int> ( "crt/noise" );
-	set.decSharpening = preferences->get<int> ( "crt/sharpening" );
-	set.decLumaBlur = preferences->get<int> ( "crt/luma-blur" );
-	set.decChromaBlur = preferences->get<int> ( "crt/chroma-blur" );
-	set.decCrosstalk = preferences->get<int> ( "crt/crosstalk" );
-	set.decPALPhase = preferences->get<float> ( "crt/phase" );
-	set.decHannover = preferences->get<int> ( "crt/hannover" );
-	set.decRainbowing = preferences->get<int> ( "crt/rainbowing" );
-	set.decPhaseError = preferences->get<int> ( "crt/drift" );
-
-	set.crtCurve = preferences->get<int> ( "crt/curve" );
-	set.crtRotation = preferences->get<int> ( "crt/rotation" );
-	set.crtBleed = preferences->get<int> ( "crt/bleed" );
-	set.crtBleedRed = preferences->get<YamlFile::vec2i> ( "crt/bleed-red" );
-	set.crtBleedGreen = preferences->get<YamlFile::vec2i> ( "crt/bleed-green" );
-	set.crtBleedBlue = preferences->get<YamlFile::vec2i> ( "crt/bleed-blue" );
-	set.crtConvergence = preferences->get<int> ( "crt/convergence" );
-	set.crtHwave = preferences->get<int> ( "crt/h-wave" );
-	set.crtBloomExpansion = preferences->get<int> ( "crt/expansion" );
-
-	set.crtScanlines = preferences->get<int> ( "crt/scanlines" );
-	set.crtMask = preferences->get<int> ( "crt/mask" );
-
-	{
-		const auto [ name, isUser ] = parseMarkedName ( preferences->get<juce::String> ( "crt/mask-bitmap" ) );
-
-		set.crtMaskBitmap = name;
-		datasource::setActiveUserCRTMask ( isUser ? name : juce::String () );
-	}
-
-	set.crtPhosphorDecay = preferences->get<int> ( "crt/phosphor-decay" );
-	set.crtVignette = preferences->get<int> ( "crt/vignette" );
-
-	set.crtAdjacentExcitation = preferences->get<int> ( "crt/adjacent" );
-	set.crtHalation = preferences->get<int> ( "crt/halation" );
-	set.crtAmbient = preferences->get<int> ( "crt/ambient" );
-
-	set.crtReflections = preferences->get<int> ( "crt/reflection" );
-
-	set.webcam = preferences->get<bool> ( "webcam/enabled" );
+	set.overlayProfile = overlay.name;
+	set.crtMaskBitmap = mask.name;
 	set.webcamDevice = preferences->get<juce::String> ( "webcam/device" );
-	set.webcamBrightness = preferences->get<int> ( "webcam/brightness" );
-	set.webcamContrast = preferences->get<int> ( "webcam/contrast" );
-	set.webcamSaturation = preferences->get<int> ( "webcam/saturation" );
-	set.webcamZoom = preferences->get<int> ( "webcam/zoom" );
+
+	datasource::setActiveUserOverlay ( overlay.isUser ? overlay.name : juce::String () );
+	datasource::setActiveUserCRTMask ( mask.isUser ? mask.name : juce::String () );
 
 	return set;
 }
+#endif
 //-----------------------------------------------------------------------------
 
 void GUI_CRTSettings::updateCRTsettingsUI ()

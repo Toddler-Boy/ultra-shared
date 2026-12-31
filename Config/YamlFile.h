@@ -206,7 +206,8 @@ private:
 	template<typename T>
 	[[ nodiscard ]] static T parsePair ( const juce::String& str )
 	{
-		auto	parts = juce::StringArray::fromTokens ( str, ",", "" );
+		// Written as "1, 2" or as "[ 1, 2 ]"
+		auto	parts = juce::StringArray::fromTokens ( str.removeCharacters ( "[]" ), ",", "" );
 
 		parts.trim ();
 		parts.removeEmptyStrings ();

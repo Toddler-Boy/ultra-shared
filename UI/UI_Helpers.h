@@ -28,6 +28,10 @@ namespace UI
 
 	void setShades ( const juce::Colour col1, const juce::Colour col2 ) noexcept;
 	[[ nodiscard ]] juce::Colour getShade ( const float blend ) noexcept;
+
+	// Everything that follows from the theme's window, text and accent color: the shades, and JUCE's own colors
+	void updateDerivedColors ( juce::LookAndFeel& laf );
+
 	[[ nodiscard ]] juce::Colour getAverageColor ( const juce::Image& img, const float bright, const float satMul, const float satDiv );
 	[[ nodiscard ]] juce::Colour getColorFromName ( const juce::String& name, const float brightness = 0.25f );
 	[[ nodiscard ]] float easeInOutQuad ( float t );
