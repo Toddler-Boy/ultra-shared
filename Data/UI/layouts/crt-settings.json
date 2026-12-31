@@ -51,6 +51,11 @@
 								{ "id": "palette", "factory": "vic2palette", "x": "prevX", "y": "prevB + bentoGap * 1.5", "r": "prevR", "h": "prevW / 16" },
 								{ "id": "warmth", "factory": "crt-slider-icon(tv, warmth, true)", "x": "prevX", "y": "prevB + bentoGap * 1.5", "r": "parW - bentoGap * 1.5", "h": "compH" },
 								{ "id": "brightness", "factory": "crt-slider-icon(tv, brightness)", "yd": "compGap" },
+								{ "if": "hasHDR", "id": "hdr", "factory": "disabler", "yd": "compGap",
+									"components": [
+										{ "id": "brightness", "factory": "crt-slider-icon(screen, hdr-brightness)", "bounds": "0, 0, parW, parH" }
+									]
+								},
 								{ "id": "contrast", "factory": "crt-slider-icon(tv, contrast)", "yd": "compGap" },
 								{ "id": "saturation", "factory": "crt-slider-icon(tv, saturation)", "yd": "compGap" },
 								{ "id": "tint", "factory": "crt-slider-icon(tv, tint, true)", "yd": "compGap" },

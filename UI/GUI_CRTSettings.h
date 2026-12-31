@@ -21,7 +21,10 @@ class GUI_CRTSettings final
 	, private juce::MultiTimer
 {
 public:
-	GUI_CRTSettings ();
+	/**
+	* @param hasHDR there's also a slider for the preference screen/hdr-brightness, with the TV's
+	*/
+	explicit GUI_CRTSettings ( bool hasHDR = false );
 
 	// juce::Component
 	void resized () override;
@@ -116,6 +119,9 @@ public:
 	// The plain (marker-stripped) name of the selected overlay bitmap
 	[[ nodiscard ]] juce::String currentOverlayName () const;
 
+	// Without HDR on the display its slider does nothing, so it's disabled
+	void setDisplayHDR ( bool isOn );
+
 	// The widgets by layout path, for page-side pokes (mouse-wheel zoom)
 	[[ nodiscard ]] const std::unordered_map<juce::String, juce::Component*>& componentMap () const	{	return settingsComponentMap;	}
 
@@ -139,6 +145,9 @@ private:
 	juce::SharedResourcePointer<Preferences>	preferences;
 	juce::SharedResourcePointer<Icons>			icons;
 	juce::SharedResourcePointer<Strings>		strings;
+
+	const bool		hasHDR;
+	bool			isDisplayHDR = false;
 
 	juce::Viewport	settingsViewport { "viewport" };
 	juce::Component	settingsContent { "content" };

@@ -17,8 +17,9 @@
 
 //-----------------------------------------------------------------------------
 
-GUI_CRTSettings::GUI_CRTSettings ()
-	: settingsLayout ( *this, [] ( const juce::String& typeName ) { return sharedComponentFactory ( typeName ); } )
+GUI_CRTSettings::GUI_CRTSettings ( const bool _hasHDR )
+	: hasHDR ( _hasHDR )
+	, settingsLayout ( *this, [] ( const juce::String& typeName ) { return sharedComponentFactory ( typeName ); } )
 {
 	setName ( "settings" );
 
@@ -39,6 +40,7 @@ void GUI_CRTSettings::resized ()
 	// The viewport's scroll offset, for rows that anchor to content positions
 	// (the preset-save body); refreshed again when the dialog opens
 	settingsLayout.setConstant ( "viewY", pos.y );
+	settingsLayout.setConstant ( "hasHDR", hasHDR ? 1 : 0 );
 
 	auto updateLayout = [ this ]
 	{
@@ -209,6 +211,13 @@ void GUI_CRTSettings::updateCRTsettingsUI ()
 }
 //-----------------------------------------------------------------------------
 
+void GUI_CRTSettings::setDisplayHDR ( const bool isOn )
+{
+	if ( std::exchange ( isDisplayHDR, isOn ) != isOn && ! settingsComponentMap.empty () )
+		updateDisablers ();
+}
+//-----------------------------------------------------------------------------
+
 void GUI_CRTSettings::updateDisablers ()
 {
 	auto updateDisabler = [ this ] ( const juce::String& parentName, const juce::String& toggleName )
@@ -222,6 +231,9 @@ void GUI_CRTSettings::updateDisablers ()
 	updateDisabler ( "overlay", "enabled" );
 	updateDisabler ( "crt", "emulation" );
 	updateDisabler ( "crt/disabler", "webcam" );
+
+	if ( hasHDR )
+		componentutils::findComponent<GUI_Disabler> ( "tv/hdr", settingsComponentMap )->setEnabled ( isDisplayHDR );
 
 	// The standard-specific decoder controls follow the effective TV standard
 	const auto	isNTSC = getVIC2SettingsFromPreferences ().standard == VIC2_Render::settings::NTSC;
@@ -362,11 +374,14 @@ void GUI_CRTSettings::connectComponents ()
 	}
 
 	//
-	// TV tint & overscan (display-side only, the palette never sees them)
+	// TV tint, overscan & HDR (display-side only, the palette never sees them)
 	//
 	{
 		componentutils::findComponent<GUI_CRTSliderIcon> ( "tv/tint", settingsComponentMap )->onValueChange = settingsChanged;
 		componentutils::findComponent<GUI_CRTSliderIcon> ( "tv/overscan", settingsComponentMap )->onValueChange = settingsChanged;
+
+		if ( hasHDR )
+			componentutils::findComponent<GUI_CRTSliderIcon> ( "tv/hdr/brightness", settingsComponentMap )->onValueChange = settingsChanged;
 	}
 
 	//
