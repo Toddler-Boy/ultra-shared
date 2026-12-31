@@ -9,7 +9,7 @@
 
 //-----------------------------------------------------------------------------
 
-// The one unpacker for zip, 7z, rar and tar.gz (libarchive). An entry is read into memory and its write is handed to a writer thread of its own, so
+// The one unpacker for zip, 7z, rar, lha and tar.gz (libarchive). An entry is read into memory and its write is handed to a writer thread of its own, so
 // reading the next entry overlaps writing the last. An entry larger than a chunk goes to the writer in chunks; the writer's queue is
 // bounded by bytes, so a slow disk stops the reading instead of filling memory
 
@@ -35,6 +35,7 @@ namespace unpacker
 		uint64_t	maxEntryBytes = 0;
 		uint64_t	maxRatio = 0;
 		size_t		maxNameLength = 0;
+		bool		acceptsAnyName = false;		// for a caller that never makes a file name of it
 	};
 
 	enum class NameProblem { none, encoding, length, absolute, character, outside };

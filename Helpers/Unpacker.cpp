@@ -30,7 +30,7 @@ namespace
 		return source.memory != nullptr ? uint64_t ( source.memorySize ) : uint64_t ( source.file.getSize () );
 	}
 
-	// Zip (Zip64 too), 7z, rar and tar.gz through libarchive
+	// Zip (Zip64 too), 7z, rar, lha and tar.gz through libarchive
 	[[ nodiscard ]] Reader openArchive ( const unpacker::Source& source, unpacker::Failure& failure )
 	{
 		Reader	a ( archive_read_new (), &archive_read_free );
@@ -38,6 +38,7 @@ namespace
 		archive_read_support_format_7zip ( a.get () );
 		archive_read_support_format_rar ( a.get () );
 		archive_read_support_format_rar5 ( a.get () );
+		archive_read_support_format_lha ( a.get () );
 		archive_read_support_format_tar ( a.get () );
 		archive_read_support_filter_gzip ( a.get () );
 
@@ -53,6 +54,13 @@ namespace
 
 		failure = { unpacker::Cause::cannotOpen, textOf ( a.get () ) };
 		return Reader ( nullptr, &archive_read_free );
+	}
+
+	// A warning is only about the entry's name or date, its bytes are fine
+	[[ nodiscard ]] int readNextHeader ( struct archive* a, archive_entry*& e, const unpacker::Limits& limits )
+	{
+		const auto	result = archive_read_next_header ( a, &e );
+		return result == ARCHIVE_WARN && limits.acceptsAnyName ? ARCHIVE_OK : result;
 	}
 
 	struct Header
@@ -71,15 +79,16 @@ namespace
 			return out;
 
 		const auto*	name = archive_entry_pathname_utf8 ( e );
+		const auto	problem = unpacker::problemOf ( name, limits.maxNameLength );
 
-		if ( const auto problem = unpacker::problemOf ( name, limits.maxNameLength ); problem != unpacker::NameProblem::none )
+		if ( problem != unpacker::NameProblem::none && ! limits.acceptsAnyName )
 		{
 			out.failure = { unpacker::Cause::unsafeName, {}, unpacker::escaped ( name ), problem };
 			return out;
 		}
 
 		out.isSized = archive_entry_size_is_set ( e ) != 0;
-		out.entry = { juce::String::fromUTF8 ( name ), out.isSized ? uint64_t ( std::max<la_int64_t> ( archive_entry_size ( e ), 0 ) ) : uint64_t { 0 } };
+		out.entry = { problem == unpacker::NameProblem::encoding ? unpacker::escaped ( archive_entry_pathname ( e ) ) : juce::String::fromUTF8 ( name ), out.isSized ? uint64_t ( std::max<la_int64_t> ( archive_entry_size ( e ), 0 ) ) : uint64_t { 0 } };
 
 		if ( limits.maxEntryBytes > 0 && out.entry.size > limits.maxEntryBytes )
 			out.failure = { unpacker::Cause::tooLarge, {}, unpacker::escaped ( name ) };
@@ -353,7 +362,7 @@ unpacker::Listed unpacker::list ( const Source& source, const Limits& limits, co
 	archive_entry*	e = nullptr;
 	int				res = ARCHIVE_OK;
 
-	while ( ( res = archive_read_next_header ( a.get (), &e ) ) == ARCHIVE_OK )
+	while ( ( res = readNextHeader ( a.get (), e, limits ) ) == ARCHIVE_OK )
 	{
 		const auto	header = headerOf ( e, limits );
 
@@ -402,7 +411,7 @@ unpacker::Failure unpacker::unpack ( const Request& request )
 	archive_entry*	e = nullptr;
 	int				res = ARCHIVE_OK;
 
-	while ( ( res = archive_read_next_header ( a.get (), &e ) ) == ARCHIVE_OK )
+	while ( ( res = readNextHeader ( a.get (), e, request.limits ) ) == ARCHIVE_OK )
 	{
 		const auto	header = headerOf ( e, request.limits );
 
