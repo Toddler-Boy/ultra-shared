@@ -13,6 +13,7 @@
 #include "ultra-shared/UI/Components/GUI_ThemeSelector.h"
 #include "ultra-shared/UI/Components/GUI_Toggle.h"
 #include "ultra-shared/UI/Components/GUI_VIC2_Palette.h"
+#include "ultra-shared/UI/Components/GUI_VolumeSlider.h"
 #include "ultra-shared/UI/Components/GUI_XYPad.h"
 
 //-----------------------------------------------------------------------------
@@ -159,6 +160,12 @@ std::pair<juce::Component*, bool> sharedComponentFactory ( const juce::String& c
 	//
 	if ( compType == "crt-slider-icon" )
 		return { new GUI_CRTSliderIcon ( typeParts[ 0 ], typeParts[ 1 ], typeParts[ 2 ].equalsIgnoreCase ( "true" ) ), false };
+
+	//
+	// volume-slider
+	//
+	if ( compType == "volume-slider" )
+		return { new GUI_VolumeSlider ( typeParts[ 0 ] ), false };
 
 	//
 	// Label

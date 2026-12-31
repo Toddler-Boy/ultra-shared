@@ -1,0 +1,6 @@
+{
+	"components": [
+		{ "id": "mute", "x": 0, "y": 0, "w": "parH", "h": "parH" },
+		{ "id": "slider", "x": "prevR - 4", "y": 0, "r": "parW", "h": "parH" }
+	]
+}
