@@ -964,12 +964,15 @@ void GUI_LookAndFeel::drawPopupMenuItem ( juce::Graphics& g, const juce::Rectang
 
 		if ( shortcutKeyText.isNotEmpty () )
 		{
-			auto f2 = font;
-			f2.setHeight ( f2.getHeight () * 0.75f );
-			f2.setHorizontalScale ( 0.95f );
-			g.setFont ( f2 );
+			// As far from the highlight's edge as the check mark at the left
+			constexpr auto	edgeGap = 7.0f;
 
-			g.drawText ( shortcutKeyText, r, juce::Justification::centredRight, true );
+			// Digits of equal width, they are below each other
+			auto	columnFont = font;
+			columnFont.setFeatureSetting ( { "tnum", juce::FontFeatureSetting::featureEnabled } );
+
+			g.setFont ( columnFont );
+			g.drawText ( shortcutKeyText, r.withTrimmedRight ( edgeGap ), juce::Justification::centredRight, true );
 		}
 	}
 }
